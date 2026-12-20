@@ -1,17 +1,87 @@
 {
- "https://www.theverge.com/rss/index.xml": [
-  "web",
-  "https://www.theverge.com/rss/index.xml",
-  "https://www.theverge.com"
- ],
- "https://feeds.bbci.co.uk/news/rss.xml": [
-  "web",
-  "https://feeds.bbci.co.uk/news/rss.xml",
-  "https://feeds.bbci.co.uk"
- ],
- "@mkbhd": [
+ "https://www.youtube.com/@TeachingTech/videos": [
   "yt",
-  "https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ",
-  "https://www.youtube.com/@mkbhd"
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCbgBDBrwsikmtoLqtpc59Bw",
+  "https://www.youtube.com/@TeachingTech/videos"
+ ],
+ "https://www.youtube.com/@3dPrinterMike/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UC-STvnFEIoho28jeLhpPxzQ",
+  "https://www.youtube.com/@3dPrinterMike/videos"
+ ],
+ "https://www.youtube.com/@SuiteSound_Music/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCkAQ2Y2bRUI4Cqyj5pc9wJQ",
+  "https://www.youtube.com/@SuiteSound_Music/videos"
+ ],
+ "https://www.youtube.com/@CNCKitchen": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCiczXOhGpvoQGhOL16EZiTg",
+  "https://www.youtube.com/@CNCKitchen"
+ ],
+ "https://www.youtube.com/@TheRealSamPrentice/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UChFNvcsYthE8ql-4niRTS-A",
+  "https://www.youtube.com/@TheRealSamPrentice/videos"
+ ],
+ "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCX6OQ3DkcsbYNE6H8uQQuVA",
+  "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA"
+ ],
+ "https://www.youtube.com/@MadeWithLayers": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCb8Rde3uRL1ohROUVg46h1A",
+  "https://www.youtube.com/@MadeWithLayers"
+ ],
+ "https://www.youtube.com/@UncleJessy": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UC8i8e7likh-EYMq1bZ0ttHw",
+  "https://www.youtube.com/@UncleJessy"
+ ],
+ "https://www.youtube.com/channel/UCRijo3ddMTht_IHyNSNXpNQ": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCRijo3ddMTht_IHyNSNXpNQ",
+  "https://www.youtube.com/channel/UCRijo3ddMTht_IHyNSNXpNQ"
+ ],
+ "https://www.youtube.com/@FauxHammer": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UC_9Jsf3SP8aMJgn0xv5jHjA",
+  "https://www.youtube.com/@FauxHammer"
+ ],
+ "https://www.youtube.com/@3DPrintingNerd/streams": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UC_7aK9PpYTqt08ERh1MewlQ",
+  "https://www.youtube.com/@3DPrintingNerd/streams"
+ ],
+ "https://www.youtube.com/@slant3d/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UC6QNjBn6KMq5-pe3OE11zZg",
+  "https://www.youtube.com/@slant3d/videos"
+ ],
+ "https://www.youtube.com/@T90Official/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCZUT79WUUpZlZ-XMF7l4CFg",
+  "https://www.youtube.com/@T90Official/videos"
+ ],
+ "https://www.youtube.com/@thenextlayer/featured": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCB5Nin2VBUeNLqamqEVh-2A",
+  "https://www.youtube.com/@thenextlayer/featured"
+ ],
+ "https://www.youtube.com/HeraAgeofEmpires2": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCeqc9aYVAZcRQq9Ey0x26AQ",
+  "https://www.youtube.com/HeraAgeofEmpires2"
+ ],
+ "https://all3dp.com/": [
+  "web",
+  "https://all3dp.com/feed/newsfeed",
+  "https://all3dp.com"
+ ],
+ "https://jaysbrickblog.com/category/news/": [
+  "web",
+  "https://jaysbrickblog.com/category/news/feed/",
+  "https://jaysbrickblog.com"
  ]
 }
