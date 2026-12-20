@@ -1,0 +1,17 @@
+{
+ "https://www.theverge.com/rss/index.xml": [
+  "web",
+  "https://www.theverge.com/rss/index.xml",
+  "https://www.theverge.com"
+ ],
+ "https://feeds.bbci.co.uk/news/rss.xml": [
+  "web",
+  "https://feeds.bbci.co.uk/news/rss.xml",
+  "https://feeds.bbci.co.uk"
+ ],
+ "@mkbhd": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ",
+  "https://www.youtube.com/@mkbhd"
+ ]
+}
