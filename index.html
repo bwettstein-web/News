@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My feed</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12151c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12151c;--bg2:#1a1e28;--bg3:#232836;--ink:#e9ecf3;--mute:#8b93a7;--line:#2a3040;--yt:#ff4d4d;--web:#5aa9ff;--acc:#ffd54a}
+:root.light{color-scheme:light;--bg:#f6f7fa;--bg2:#fff;--bg3:#eceff5;--ink:#141821;--mute:#5d6578;--line:#dde1ea;--yt:#e02b2b;--web:#1f6fd1;--acc:#b8860b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:inherit;text-decoration:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 10px;max-width:1400px;margin:auto}
+.bar h1{font:700 20px/1 'Inter Tight',sans-serif;margin:0 auto 0 2px;display:flex;align-items:center;gap:8px}
+.badge{font:600 12px Inter;background:var(--yt);color:#fff;border-radius:99px;padding:2px 7px}
+.badge:empty{display:none}
+.ib{width:40px;height:40px;border:0;border-radius:10px;background:var(--bg3);display:grid;place-items:center;flex:none}
+.ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib.spin svg{animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.tools{display:flex;gap:6px;padding:0 10px 8px;max-width:1400px;margin:auto;align-items:center}
+.tabs{display:flex;background:var(--bg3);border-radius:10px;padding:3px;flex:none}
+.tabs button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute)}
+.tabs button.on{background:var(--bg2);color:var(--ink)}
+#q{flex:1;height:36px;border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:0 10px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 10px 8px;max-width:1400px;margin:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg2);border-radius:99px;padding:4px 10px;font-size:12.5px;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.chip.on{border-color:var(--acc);color:var(--acc)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--web)}
+.chip i.yt{background:var(--yt)}
+.chip b{font-weight:600;color:var(--mute)}
+.chip.err{border-style:dashed;opacity:.7}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>My feed <span class="badge" id="nb"></span></h1>
+    <button class="ib" id="bRef" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <button class="ib" id="bDen" aria-label="Change layout" title="Layout"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button class="ib" id="bAll" aria-label="Mark all read" title="Mark all read"><svg viewBox="0 0 24 24"><path d="M2 13l4 4L16 7M10 17l1 1L22 7"/></svg></button>
+    <button class="ib" id="bAdd" aria-label="Add source" title="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="ib" id="bSet" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="tools">
+    <div class="tabs" id="tabs">
+      <button data-f="all" class="on">All</button><button data-f="yt">Videos</button><button data-f="web">News</button><button data-f="unread">Unread</button>
+    </div>
+    <input id="q" type="search" placeholder="Search" aria-label="Search feed">
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<style>
+main{max-width:1400px;margin:auto;padding:4px 6px 80px}
+.status{font-size:12px;color:var(--mute);padding:2px 6px 6px}
+/* compact: text only, 2 columns on wide screens */
+.feed.compact{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));column-gap:14px}
+.row{display:grid;grid-template-columns:3px minmax(0,1fr);gap:8px;padding:5px 4px;border-bottom:1px solid var(--line);align-items:start}
+.row .k{width:3px;align-self:stretch;border-radius:2px;background:var(--web)}
+.row.yt .k{background:var(--yt)}
+.row .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.28;font-weight:600}
+.row .m{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m b{color:var(--ink);font-weight:500;opacity:.8}
+.read .t{font-weight:400;color:var(--mute)}
+.new .m::after{content:" • new";color:var(--acc);font-weight:600}
+/* list: small thumbs */
+.feed.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));column-gap:14px}
+.feed.list .row{grid-template-columns:96px minmax(0,1fr)}
+.feed.list .row .k{display:none}
+.th{width:96px;aspect-ratio:16/9;border-radius:6px;background:var(--bg3) center/cover;position:relative}
+.th.noimg{display:grid;place-items:center;font:700 18px 'Inter Tight';color:var(--mute)}
+/* grid: cards */
+.feed.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.feed.grid .row{display:block;border:0;padding:0}
+.feed.grid .row .k{display:none}
+.feed.grid .th{width:100%;margin-bottom:5px}
+.yt .th::after{content:"";position:absolute;right:5px;bottom:5px;width:16px;height:11px;border-radius:3px;background:var(--yt)}
+.empty{padding:40px 16px;text-align:center;color:var(--mute)}
+.empty button{margin-top:12px}
+.more{display:block;margin:14px auto;border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:10px 18px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;max-width:92vw;box-shadow:0 6px 24px #0006}
+.toast[hidden]{display:none}
+</style>
+<main>
+  <div class="status" id="status"></div>
+  <div class="feed compact" id="feed"></div>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<style>
+dialog{border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:16px;padding:0;width:min(560px,94vw);max-height:88vh}
+dialog::backdrop{background:#0008}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg2)}
+.dh h2{margin:0;font:700 18px 'Inter Tight'}
+.db{padding:14px 16px;display:grid;gap:14px}
+.db label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.db .hint{font-weight:400;color:var(--mute);font-size:12.5px}
+.db textarea,.db input[type=text],.db select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;font-size:16px}
+.db textarea{min-height:110px;resize:vertical}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:600;background:var(--acc);color:#141821;min-height:44px}
+.btn.g{background:var(--bg3);color:var(--ink)}
+.sw{display:flex!important;grid-template-columns:none;align-items:center;justify-content:space-between;gap:10px}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.srcs{display:grid;gap:4px;max-height:260px;overflow:auto}
+.src{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 8px;font-size:13px}
+.src i{width:8px;height:8px;border-radius:50%;background:var(--web)}
+.src i.yt{background:var(--yt)}
+.src span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.src button{border:0;background:none;color:var(--mute);width:36px;height:36px;font-size:18px}
+.log{font-size:12.5px;color:var(--mute);white-space:pre-wrap}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<dialog id="dAdd">
+  <div class="dh"><h2>Add sources</h2><button class="ib" data-close aria-label="Close">✕</button></div>
+  <form class="db" id="fAdd">
+    <label>Paste links, one per line
+      <span class="hint">YouTube channels (youtube.com/@name, channel links, or just @name), news sites (bbc.com/news) or RSS feed links. Playlists work too.</span>
+      <textarea id="addTxt" placeholder="@mkbhd&#10;https://www.theverge.com&#10;https://feeds.bbci.co.uk/news/rss.xml"></textarea>
+    </label>
+    <button class="btn" id="addGo" type="submit">Add</button>
+    <div class="log" id="addLog"></div>
+  </form>
+</dialog>
+
+<dialog id="dSet">
+  <div class="dh"><h2>Settings</h2><button class="ib" data-close aria-label="Close">✕</button></div>
+  <div class="db">
+    <label class="sw">Alert me about new videos <input type="checkbox" id="sNotYt"></label>
+    <label class="sw">Alert me about new articles too <input type="checkbox" id="sNotWeb"></label>
+    <label class="sw">Hide YouTube Shorts <input type="checkbox" id="sShorts"></label>
+    <label class="sw">Light theme <input type="checkbox" id="sLight"></label>
+    <label>Check for new content every
+      <select id="sInt"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select>
+    </label>
+    <label>Keep items for
+      <select id="sAge"><option value="3">3 days</option><option value="7">1 week</option><option value="14">2 weeks</option><option value="30">1 month</option></select>
+    </label>
+    <div><b style="font-size:13px">Your sources</b><div class="srcs" id="srcList" style="margin-top:6px"></div></div>
+    <label>Backup or move your sources
+      <span class="hint">Copy this text to save it. Paste text (or an OPML file's contents from another reader) and tap Import.</span>
+      <textarea id="ioTxt"></textarea>
+    </label>
+    <div class="row2"><button class="btn g" id="ioCopy">Copy</button><button class="btn g" id="ioImp">Import</button></div>
+    <label>Fetch helper (advanced)
+      <span class="hint">Feeds are fetched through free public relay services. If loading breaks, you can enter another relay address here; the feed link is added to the end.</span>
+      <input type="text" id="sProxy" placeholder="Automatic">
+    </label>
+  </div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem('fd.'+k); return v ? JSON.parse(v) : d }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('fd.'+k, JSON.stringify(v)) }catch(e){} }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
+
+/* ---------- state ---------- */
+const SAMPLE = [
+  {id:'s1', kind:'yt', name:'Marques Brownlee', feed:'https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ', site:'https://www.youtube.com/@mkbhd'},
+  {id:'s2', kind:'web', name:'BBC News', feed:'https://feeds.bbci.co.uk/news/rss.xml', site:'https://www.bbc.com/news'},
+  {id:'s3', kind:'web', name:'The Verge', feed:'https://www.theverge.com/rss/index.xml', site:'https://www.theverge.com'}
+];
+let sources = LS.get('sources', null) ?? SAMPLE;
+let items = LS.get('items', {});
+let read = new Set(LS.get('read', []));
+let seen = new Set(LS.get('seen', []));
+let loaded = new Set(LS.get('loaded', []));   // sources fetched at least once
+let errs = {};
+let S = Object.assign({notYt:true, notWeb:false, shorts:false, light:false, int:15, age:7, proxy:'', density:'compact', proxyIdx:0}, LS.get('settings', {}));
+let filter = 'all', srcFilter = null, query = '', shown = 150, fresh = new Set();
+
+const save = () => {
+  LS.set('sources', sources); LS.set('items', items); LS.set('read', [...read]);
+  LS.set('seen', [...seen]); LS.set('loaded', [...loaded]); LS.set('settings', S);
+};
+
+/* ---------- fetching ---------- */
+const PROXIES = [
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+];
+async function grab(url){
+  const t = async full => {
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15000);
+    try{
+      const r = await fetch(full, {signal: ac.signal, cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      const txt = await r.text();
+      if(!txt || txt.length < 40) throw new Error('empty');
+      return txt;
+    } finally { clearTimeout(tm) }
+  };
+  if(S.proxy) return t(S.proxy + encodeURIComponent(url));
+  let last;
+  for(let n = 0; n < PROXIES.length; n++){
+    const i = (S.proxyIdx + n) % PROXIES.length;
+    try{ const txt = await t(PROXIES[i](url)); S.proxyIdx = i; return txt }catch(e){ last = e }
+  }
+  throw last || new Error('failed');
+}
+
+/* ---------- parsing ---------- */
+const kids = (el, name) => el ? [...el.children].filter(c => c.localName === name) : [];
+const kid = (el, ...names) => { for(const n of names){ const c = kids(el, n)[0]; if(c) return c } return null };
+const txt = (el, ...names) => (kid(el, ...names)?.textContent || '').trim();
+const deep = (el, name) => el ? [...el.getElementsByTagName('*')].find(c => c.localName === name) : null;
+
+function parseFeed(text){
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if(doc.getElementsByTagName('parsererror').length) return null;
+  const root = doc.documentElement, ln = root.localName;
+  if(!['rss','feed','RDF'].includes(ln)) return null;
+  const chan = ln === 'feed' ? root : (kid(root, 'channel') || root);
+  const title = txt(chan, 'title');
+  const entries = ln === 'feed' ? kids(root, 'entry') : [...doc.getElementsByTagName('*')].filter(e => e.localName === 'item');
+  const out = entries.map(e => {
+    let link = '';
+    if(ln === 'feed'){
+      const ls = kids(e, 'link');
+      link = (ls.find(l => !l.getAttribute('rel') || l.getAttribute('rel') === 'alternate') || ls[0])?.getAttribute('href') || '';
+    } else {
+      link = txt(e, 'link') || kid(e, 'link')?.getAttribute('href') || '';
+      if(!link){ const g = kid(e, 'guid'); if(g && /^https?:/.test(g.textContent)) link = g.textContent.trim() }
+    }
+    const date = Date.parse(txt(e, 'published', 'pubDate', 'updated', 'date', 'issued')) || 0;
+    let thumb = deep(e, 'thumbnail')?.getAttribute('url') || '';
+    const vid = txt(e, 'videoId');
+    if(vid) thumb = 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg';
+    if(!thumb){
+      const mc = [...e.getElementsByTagName('*')].find(c => (c.localName === 'content' && c.getAttribute('url') && /image|jpg|png|webp/i.test((c.getAttribute('type')||'') + c.getAttribute('url'))) || (c.localName === 'enclosure' && /image/.test(c.getAttribute('type')||'')));
+      if(mc) thumb = mc.getAttribute('url');
+    }
+    if(!thumb){
+      const html = txt(e, 'encoded') || txt(e, 'description') || txt(e, 'content', 'summary');
+      const m = html.match(/<img[^>]+src=["']([^"']+)/i);
+      if(m) thumb = m[1].replace(/&amp;/g, '&');
+    }
+    const guid = txt(e, 'guid', 'id') || link || txt(e, 'title');
+    return {title: txt(e, 'title').replace(/\s+/g, ' ') || '(untitled)', link: safeUrl(link), date, thumb: safeUrl(thumb), guid, short: /\/shorts\//.test(link)};
+  });
+  return {title, items: out};
+}
+
+/* ---------- resolving what the user typed ---------- */
+async function resolve(input){
+  let s = input.trim();
+  if(!s) return null;
+  if(/^@[\w.-]+$/.test(s)) s = 'https://www.youtube.com/' + s;
+  if(!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  let u; try{ u = new URL(s) }catch(e){ throw new Error('not a valid link') }
+  const yt = /(^|\.)youtube\.com$|^youtu\.be$/.test(u.hostname);
+  if(yt){
+    let feed = '';
+    const pl = u.searchParams.get('list');
+    const ch = u.pathname.match(/\/channel\/(UC[\w-]{22})/);
+    if(u.pathname.startsWith('/feeds/')) feed = s;
+    else if(pl && !u.searchParams.get('v') || u.pathname === '/playlist') feed = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + pl;
+    else if(ch) feed = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + ch[1];
+    else {
+      const page = await grab(s);
+      const m = page.match(/feeds\/videos\.xml\?channel_id=(UC[\w-]{22})/) || page.match(/"externalId":"(UC[\w-]{22})"/) || page.match(/"channelId":"(UC[\w-]{22})"/);
+      if(!m) throw new Error('couldn\u2019t find that YouTube channel');
+      feed = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + m[1];
+    }
+    const f = parseFeed(await grab(feed));
+    if(!f) throw new Error('YouTube didn\u2019t return a feed');
+    return {kind:'yt', name: f.title || u.pathname, feed, site: s, parsed: f};
+  }
+  // website or feed
+  const body = await grab(s);
+  let f = parseFeed(body);
+  if(f) return {kind:'web', name: f.title || u.hostname, feed: s, site: u.origin, parsed: f};
+  const doc = new DOMParser().parseFromString(body, 'text/html');
+  const cands = [...doc.querySelectorAll('link[rel~="alternate"]')]
+    .filter(l => /rss|atom|xml/i.test(l.getAttribute('type') || ''))
+    .map(l => { try{ return new URL(l.getAttribute('href'), s).href }catch(e){ return null } }).filter(Boolean);
+  for(const p of ['/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml', '/feeds/posts/default']) cands.push(u.origin + p);
+  for(const c of [...new Set(cands)].slice(0, 9)){
+    try{ f = parseFeed(await grab(c)); if(f && f.items.length) return {kind:'web', name: f.title || u.hostname, feed: c, site: u.origin, parsed: f} }catch(e){}
+  }
+  throw new Error('no news feed found on that site');
+}
+
+/* ---------- refresh ---------- */
+let busy = false, timer = null;
+function ingest(src, parsed){
+  const first = !loaded.has(src.id);
+  const cutoff = Date.now() - S.age * 864e5;
+  const newOnes = [];
+  for(const it of parsed.items){
+    const id = src.id + '|' + it.guid;
+    if(it.date && it.date < cutoff) continue;
+    items[id] = {id, src: src.id, kind: src.kind, title: it.title, link: it.link, date: it.date || items[id]?.date || Date.now(), thumb: it.thumb, short: it.short};
+    if(!seen.has(id)){ seen.add(id); if(!first){ newOnes.push(items[id]); fresh.add(id) } }
+  }
+  loaded.add(src.id);
+  return newOnes;
+}
+async function refresh(manual){
+  if(busy || !sources.length) return;
+  busy = true; $('bRef').classList.add('spin');
+  setStatus('Checking ' + sources.length + ' sources\u2026');
+  const found = [];
+  const queue = [...sources];
+  const worker = async () => {
+    while(queue.length){
+      const src = queue.shift();
+      try{
+        const p = parseFeed(await grab(src.feed));
+        if(!p) throw new Error('not a feed');
+        found.push(...ingest(src, p)); delete errs[src.id];
+      }catch(e){ errs[src.id] = e.message || 'failed' }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  prune(); S.last = Date.now(); save();
+  busy = false; $('bRef').classList.remove('spin');
+  render();
+  if(found.length) announce(found);
+  else if(manual) toast('Up to date');
+}
+function prune(){
+  const cutoff = Date.now() - S.age * 864e5, ids = new Set(sources.map(s => s.id));
+  for(const k in items) if(items[k].date < cutoff || !ids.has(items[k].src)) delete items[k];
+  const keep = Object.values(items).sort((a, b) => b.date - a.date).slice(0, 2000);
+  items = Object.fromEntries(keep.map(i => [i.id, i]));
+  // keep seen list bounded but larger than items so old ones don't re-alert
+  if(seen.size > 6000) seen = new Set([...seen].slice(-4000));
+  for(const r of read) if(!items[r]) read.delete(r);
+}
+function schedule(){
+  clearInterval(timer);
+  timer = setInterval(() => refresh(false), S.int * 60000);
+}
+
+/* ---------- alerts ---------- */
+let swReg = null;
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(r => swReg = r).catch(() => {});
+}
+async function announce(list){
+  const vids = list.filter(i => i.kind === 'yt' && !(S.shorts && i.short));
+  const arts = list.filter(i => i.kind === 'web');
+  const alertList = [...(S.notYt ? vids : []), ...(S.notWeb ? arts : [])];
+  const n = vids.length + arts.length;
+  if(n) toast(n + ' new: ' + (vids.length ? vids.length + ' video' + (vids.length > 1 ? 's' : '') : '') + (vids.length && arts.length ? ', ' : '') + (arts.length ? arts.length + ' article' + (arts.length > 1 ? 's' : '') : ''));
+  if(!alertList.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const reg = swReg || await navigator.serviceWorker?.ready.catch(() => null);
+  const name = id => sources.find(s => s.id === id)?.name || '';
+  const send = (title, opts) => reg ? reg.showNotification(title, opts) : new Notification(title, opts);
+  try{
+    if(alertList.length <= 3){
+      for(const i of alertList) await send((i.kind === 'yt' ? '\u25B6 ' : '') + name(i.src), {body: i.title, icon: 'icon-192.png', badge: 'icon-192.png', tag: i.id, data: {url: i.link}});
+    } else {
+      await send(alertList.length + ' new posts in your feed', {body: alertList.slice(0, 4).map(i => name(i.src) + ': ' + i.title).join('\n'), icon: 'icon-192.png', tag: 'batch', data: {url: location.href}});
+    }
+  }catch(e){}
+}
+async function askNotify(){
+  if(!('Notification' in window)) { toast('This browser can\u2019t show alerts'); return false }
+  if(Notification.permission === 'granted') return true;
+  const p = await Notification.requestPermission().catch(() => 'denied');
+  if(p !== 'granted') toast('Alerts are blocked. Allow notifications for this site in Chrome settings.');
+  return p === 'granted';
+}
+
+/* ---------- rendering ---------- */
+function ago(t){
+  const m = Math.round((Date.now() - t) / 60000);
+  if(m < 1) return 'now'; if(m < 60) return m + 'm'; const h = Math.round(m / 60);
+  if(h < 24) return h + 'h'; const d = Math.round(h / 24); return d < 7 ? d + 'd' : new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'});
+}
+function visible(){
+  const q = query.toLowerCase();
+  const names = Object.fromEntries(sources.map(s => [s.id, s.name]));
+  return Object.values(items).filter(i =>
+    names[i.src] !== undefined &&
+    !(S.shorts && i.short) &&
+    (filter === 'all' || (filter === 'unread' ? !read.has(i.id) : i.kind === filter)) &&
+    (!srcFilter || i.src === srcFilter) &&
+    (!q || i.title.toLowerCase().includes(q) || names[i.src].toLowerCase().includes(q))
+  ).sort((a, b) => b.date - a.date);
+}
+function render(){
+  const names = Object.fromEntries(sources.map(s => [s.id, s.name]));
+  const list = visible();
+  const feed = $('feed');
+  feed.className = 'feed ' + S.density;
+  if(!sources.length){
+    feed.innerHTML = '<div class="empty">No sources yet.<br><button class="btn" id="eAdd">Add your first channel or site</button></div>';
+    $('eAdd').onclick = () => openAdd();
+  } else if(!list.length){
+    feed.innerHTML = '<div class="empty">' + (Object.keys(items).length ? 'Nothing matches.' : 'Loading your feed\u2026') + '</div>';
+  } else {
+    const showImg = S.density !== 'compact';
+    feed.innerHTML = list.slice(0, shown).map(i => {
+      const th = showImg ? (i.thumb ? '<div class="th" style="background-image:url(&quot;' + esc(i.thumb) + '&quot;)"></div>' : '<div class="th noimg">' + esc((names[i.src] || '?')[0]) + '</div>') : '<span class="k"></span>';
+      return '<a class="row ' + i.kind + (read.has(i.id) ? ' read' : '') + (fresh.has(i.id) ? ' new' : '') + '" href="' + esc(i.link) + '" target="_blank" rel="noopener" data-id="' + esc(i.id) + '">' + th +
+        '<div><div class="t">' + esc(i.title) + '</div><div class="m"><b>' + esc(names[i.src]) + '</b> \u00B7 ' + ago(i.date) + (i.short ? ' \u00B7 Short' : '') + '</div></div></a>';
+    }).join('') + (list.length > shown ? '<button class="more" id="more">Show more (' + (list.length - shown) + ')</button>' : '');
+    const m = $('more'); if(m) m.onclick = () => { shown += 200; render() };
+  }
+  // chips
+  const unreadBy = {};
+  for(const i of Object.values(items)) if(!read.has(i.id) && !(S.shorts && i.short)) unreadBy[i.src] = (unreadBy[i.src] || 0) + 1;
+  $('chips').innerHTML = sources.length ? '<button class="chip' + (srcFilter ? '' : ' on') + '" data-s="">All sources</button>' + sources.map(s =>
+    '<button class="chip' + (srcFilter === s.id ? ' on' : '') + (errs[s.id] ? ' err' : '') + '" data-s="' + esc(s.id) + '" title="' + esc(errs[s.id] || s.name) + '"><i class="' + s.kind + '"></i>' + esc(s.name) + (unreadBy[s.id] ? ' <b>' + unreadBy[s.id] + '</b>' : '') + '</button>').join('') : '';
+  const unread = Object.values(unreadBy).reduce((a, b) => a + b, 0);
+  $('nb').textContent = unread ? (unread > 999 ? '999+' : unread) : '';
+  document.title = (unread ? '(' + unread + ') ' : '') + 'My feed';
+  try{ unread ? navigator.setAppBadge?.(unread) : navigator.clearAppBadge?.() }catch(e){}
+  const bad = Object.keys(errs).length;
+  setStatus(busy ? $('status').textContent : (S.last ? 'Updated ' + ago(S.last) + (ago(S.last) === 'now' ? '' : ' ago') + ' \u00B7 checks every ' + S.int + ' min' : '') + (bad ? ' \u00B7 ' + bad + ' source' + (bad > 1 ? 's' : '') + ' didn\u2019t load (dashed)' : ''));
+}
+function setStatus(t){ $('status').textContent = t }
+let tt; function toast(t){ const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 3500) }
+
+/* ---------- settings / sources ---------- */
+function renderSrcList(){
+  $('srcList').innerHTML = sources.map(s => '<div class="src"><i class="' + s.kind + '"></i><span>' + esc(s.name) + '<small>' + esc(errs[s.id] ? '\u26A0 ' + errs[s.id] : s.site || s.feed) + '</small></span><button data-del="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">\u2715</button></div>').join('') || '<div class="hint">No sources.</div>';
+  $('ioTxt').value = JSON.stringify(sources.map(({id, ...r}) => r), null, 1);
+}
+function applyTheme(){ document.documentElement.classList.toggle('light', !!S.light); document.querySelector('meta[name=theme-color]').content = S.light ? '#f6f7fa' : '#12151c' }
+function openAdd(){ $('addLog').textContent = ''; $('dAdd').showModal(); setTimeout(() => $('addTxt').focus(), 50) }
+
+async function addMany(lines){
+  const log = $('addLog'); let added = 0; const out = [];
+  for(const line of lines){
+    out.push('\u2026 ' + line); log.textContent = out.join('\n');
+    try{
+      const r = await resolve(line);
+      if(sources.some(s => s.feed === r.feed)){ out[out.length - 1] = '\u2022 already added: ' + r.name; continue }
+      const src = {id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: r.kind, name: r.name.replace(/\s+/g, ' ').slice(0, 60), feed: r.feed, site: r.site};
+      sources.push(src); ingest(src, r.parsed); added++;
+      out[out.length - 1] = '\u2713 ' + src.name;
+    }catch(e){ out[out.length - 1] = '\u2717 ' + line + ' \u2014 ' + (e.message || 'failed') }
+    log.textContent = out.join('\n');
+  }
+  save(); render();
+  return added;
+}
+
+/* ---------- events ---------- */
+$('bRef').onclick = () => refresh(true);
+$('bAdd').onclick = openAdd;
+$('bSet').onclick = () => { renderSrcList(); $('dSet').showModal() };
+$('bDen').onclick = () => { S.density = {compact:'list', list:'grid', grid:'compact'}[S.density]; save(); render(); toast({compact:'Compact text', list:'List with thumbnails', grid:'Thumbnail grid'}[S.density]) };
+$('bAll').onclick = () => { visible().forEach(i => read.add(i.id)); fresh.clear(); save(); render(); toast('Marked as read') };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if(e.target === d) d.close() }));
+$('tabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; filter = b.dataset.f; shown = 150; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render() };
+$('chips').onclick = e => { const b = e.target.closest('.chip'); if(!b) return; srcFilter = b.dataset.s || null; shown = 150; render() };
+let qt; $('q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { query = e.target.value.trim(); shown = 150; render() }, 150) };
+$('feed').addEventListener('click', e => {
+  const a = e.target.closest('a.row'); if(!a) return;
+  read.add(a.dataset.id); fresh.delete(a.dataset.id); a.classList.add('read'); a.classList.remove('new'); save();
+  setTimeout(render, 300);
+});
+$('fAdd').onsubmit = async e => {
+  e.preventDefault();
+  const lines = $('addTxt').value.split(/\n|,(?=\s*(?:@|https?:))/).map(s => s.trim()).filter(Boolean);
+  if(!lines.length) return;
+  $('addGo').disabled = true; $('addGo').textContent = 'Adding\u2026';
+  const n = await addMany(lines);
+  $('addGo').disabled = false; $('addGo').textContent = 'Add';
+  if(n){ $('addTxt').value = ''; toast('Added ' + n + ' source' + (n > 1 ? 's' : '')) }
+};
+$('srcList').onclick = e => {
+  const b = e.target.closest('[data-del]'); if(!b) return;
+  if(b.dataset.armed !== '1'){ b.dataset.armed = '1'; b.textContent = 'Remove?'; b.style.width = 'auto'; b.style.color = 'var(--yt)'; return }
+  const id = b.dataset.del;
+  sources = sources.filter(s => s.id !== id); loaded.delete(id); delete errs[id];
+  if(srcFilter === id) srcFilter = null;
+  prune(); save(); renderSrcList(); render();
+};
+const bindSw = (id, key, after) => { const el = $(id); el.checked = !!S[key]; el.onchange = async () => {
+  if(el.checked && (key === 'notYt' || key === 'notWeb') && !(await askNotify())){ el.checked = false; return }
+  S[key] = el.checked; save(); after?.(); render() } };
+bindSw('sNotYt', 'notYt'); bindSw('sNotWeb', 'notWeb'); bindSw('sShorts', 'shorts'); bindSw('sLight', 'light', applyTheme);
+$('sInt').value = String(S.int); $('sInt').onchange = e => { S.int = +e.target.value; save(); schedule(); render() };
+$('sAge').value = String(S.age); $('sAge').onchange = e => { S.age = +e.target.value; prune(); save(); render() };
+$('sProxy').value = S.proxy; $('sProxy').onchange = e => { const v = e.target.value.trim(); S.proxy = /^https:\/\//.test(v) ? v : ''; e.target.value = S.proxy; save() };
+$('ioCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('ioTxt').value); toast('Copied') }catch(e){ $('ioTxt').select(); toast('Select and copy the text') } };
+$('ioImp').onclick = async () => {
+  const t = $('ioTxt').value.trim(); let urls = [];
+  try{
+    if(t.startsWith('<')){
+      const d = new DOMParser().parseFromString(t, 'text/xml');
+      urls = [...d.querySelectorAll('outline[xmlUrl]')].map(o => o.getAttribute('xmlUrl'));
+    } else {
+      const arr = JSON.parse(t);
+      for(const s of arr) if(s.feed && !sources.some(x => x.feed === s.feed)) sources.push({id: 'x' + Math.random().toString(36).slice(2, 10), kind: s.kind === 'yt' ? 'yt' : 'web', name: String(s.name || s.feed).slice(0, 60), feed: s.feed, site: s.site || ''});
+    }
+  }catch(e){ urls = t.split(/\s+/).filter(x => /^https?:|^@/.test(x)) }
+  if(urls.length){ $('dSet').close(); openAdd(); $('addTxt').value = urls.join('\n'); $('fAdd').requestSubmit(); return }
+  save(); renderSrcList(); render(); refresh(false); toast('Imported');
+};
+document.addEventListener('visibilitychange', () => { if(!document.hidden && (!S.last || Date.now() - S.last > 60000)) refresh(false) });
+
+/* ---------- start ---------- */
+applyTheme();
+render();
+schedule();
+refresh(false);
+setInterval(() => { if(!busy) render() }, 60000);
+}
+</script>
+</body>
+</html>
