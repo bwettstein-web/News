@@ -143,6 +143,7 @@ dialog::backdrop{background:#0008}
     <label class="sw">Alert me about new videos <input type="checkbox" id="sNotYt"></label>
     <label class="sw">Alert me about new articles too <input type="checkbox" id="sNotWeb"></label>
     <label class="sw">Hide YouTube Shorts <input type="checkbox" id="sShorts"></label>
+    <label class="sw">Open videos in the YouTube app (instead of Chrome) <input type="checkbox" id="sYtApp"></label>
     <label class="sw">Light theme <input type="checkbox" id="sLight"></label>
     <label>Check for new content every
       <select id="sInt"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select>
@@ -496,6 +497,15 @@ let qt; $('q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { query 
 $('feed').addEventListener('click', e => {
   const a = e.target.closest('a.row'); if(!a) return;
   read.add(a.dataset.id); fresh.delete(a.dataset.id); a.classList.add('read'); a.classList.remove('new'); save();
+  // On Android, hand the link to the full Chrome app (or YouTube app) instead of the in-app browser
+  const href = a.getAttribute('href');
+  if(/Android/i.test(navigator.userAgent) && /^https?:\/\//.test(href)){
+    e.preventDefault();
+    const u = new URL(href);
+    const isYt = /(^|\.)youtube\.com$|^youtu\.be$/.test(u.hostname);
+    const pkg = (S.ytApp && isYt) ? 'com.google.android.youtube' : 'com.android.chrome';
+    location.href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=' + u.protocol.slice(0, -1) + ';package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(href) + ';end';
+  }
   setTimeout(render, 300);
 });
 $('fAdd').onsubmit = async e => {
@@ -518,7 +528,7 @@ $('srcList').onclick = e => {
 const bindSw = (id, key, after) => { const el = $(id); el.checked = !!S[key]; el.onchange = async () => {
   if(el.checked && (key === 'notYt' || key === 'notWeb') && !(await askNotify())){ el.checked = false; return }
   S[key] = el.checked; save(); after?.(); render() } };
-bindSw('sNotYt', 'notYt'); bindSw('sNotWeb', 'notWeb'); bindSw('sShorts', 'shorts'); bindSw('sLight', 'light', applyTheme);
+bindSw('sNotYt', 'notYt'); bindSw('sNotWeb', 'notWeb'); bindSw('sShorts', 'shorts'); bindSw('sYtApp', 'ytApp'); bindSw('sLight', 'light', applyTheme);
 $('sInt').value = String(S.int); $('sInt').onchange = e => { S.int = +e.target.value; save(); schedule(); render() };
 $('sAge').value = String(S.age); $('sAge').onchange = e => { S.age = +e.target.value; prune(); save(); render() };
 $('sProxy').value = S.proxy; $('sProxy').onchange = e => { const v = e.target.value.trim(); S.proxy = /^https:\/\//.test(v) ? v : ''; e.target.value = S.proxy; save() };
