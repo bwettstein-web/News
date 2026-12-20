@@ -126,6 +126,15 @@ def resolve(line):
         if not m:
             raise ValueError("couldn't find that YouTube channel")
         return 'yt', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + m.group(1), s
+    if host == 'podcasts.apple.com':
+        m = re.search(r'id(\d+)', u.path)
+        if not m:
+            raise ValueError('no podcast id in that link')
+        info = json.loads(get('https://itunes.apple.com/lookup?id=' + m.group(1)))
+        feed = next((r.get('feedUrl') for r in info.get('results', []) if r.get('feedUrl')), '')
+        if not feed:
+            raise ValueError('Apple did not list a feed for that podcast')
+        return 'web', feed, s
     body = get(s)
     if parse_feed(body):
         return 'web', s, f'{u.scheme}://{host}'
