@@ -76,7 +76,14 @@ def parse_feed(body):
             if not link:
                 g = text(e, 'guid')
                 link = g if g.startswith('http') else ''
+        if not link:
+            enc = child(e, 'enclosure')
+            if enc is not None and (enc.get('url') or '').startswith('http'):
+                link = enc.get('url')
         thumb = ''
+        img = child(e, 'image')
+        if img is not None and (img.get('href') or '').startswith('http'):
+            thumb = img.get('href')
         vid = text(e, 'videoId')
         if vid:
             thumb = f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'
@@ -200,6 +207,16 @@ def main():
                 raise ValueError('not a feed')
             if parsed['title']:
                 src['name'] = parsed['title'][:60]
+            m = re.search(r'podcasts\.apple\.com/.*?id(\d+)', site)
+            if m:
+                try:
+                    eps = json.loads(get(f'https://itunes.apple.com/lookup?id={m.group(1)}&entity=podcastEpisode&limit=200'))
+                    pages = {r.get('episodeGuid'): r.get('trackViewUrl') for r in eps.get('results', []) if r.get('episodeGuid') and r.get('trackViewUrl')}
+                    for it in parsed['items']:
+                        it['link'] = pages.get(it['guid']) or it['link'] or site
+                except Exception:
+                    for it in parsed['items']:
+                        it['link'] = it['link'] or site
             for it in parsed['items'][:PER_SOURCE]:
                 if it['date'] and it['date'] < cutoff:
                     continue
