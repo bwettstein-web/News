@@ -3,6 +3,23 @@
 # Websites: the site address (like bbc.com/news) or its RSS feed link
 # After you save this file, your app updates within a few minutes.
 
-@mkbhd
-https://feeds.bbci.co.uk/news/rss.xml
-https://www.theverge.com/rss/index.xml
+# YouTube
+https://www.youtube.com/@SuiteSound_Music/videos
+https://www.youtube.com/@3dPrinterMike/videos
+https://www.youtube.com/@FauxHammer
+https://www.youtube.com/@MadeWithLayers
+https://www.youtube.com/@CNCKitchen
+https://www.youtube.com/@UncleJessy
+https://www.youtube.com/@TheRealSamPrentice/videos
+https://www.youtube.com/@TeachingTech/videos
+https://www.youtube.com/@3DPrintingNerd/streams
+https://www.youtube.com/@thenextlayer/featured
+https://www.youtube.com/@slant3d/videos
+https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA
+https://www.youtube.com/channel/UCRijo3ddMTht_IHyNSNXpNQ
+https://www.youtube.com/HeraAgeofEmpires2
+https://www.youtube.com/@T90Official/videos
+
+# Websites
+https://all3dp.com/
+https://jaysbrickblog.com/category/news/
