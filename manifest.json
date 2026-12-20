@@ -3,7 +3,7 @@
   "short_name": "My feed",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#12151c",
   "theme_color": "#12151c",
   "icons": [

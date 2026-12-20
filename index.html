@@ -497,14 +497,12 @@ let qt; $('q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { query 
 $('feed').addEventListener('click', e => {
   const a = e.target.closest('a.row'); if(!a) return;
   read.add(a.dataset.id); fresh.delete(a.dataset.id); a.classList.add('read'); a.classList.remove('new'); save();
-  // On Android, hand the link to the full Chrome app (or YouTube app) instead of the in-app browser
-  const href = a.getAttribute('href');
-  if(/Android/i.test(navigator.userAgent) && /^https?:\/\//.test(href)){
+    const href = a.getAttribute('href');
+  // Optional: send YouTube links straight to the YouTube app on Android. Everything else is a normal link (new Chrome tab).
+  if(S.ytApp && /Android/i.test(navigator.userAgent) && /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(href)){
     e.preventDefault();
     const u = new URL(href);
-    const isYt = /(^|\.)youtube\.com$|^youtu\.be$/.test(u.hostname);
-    const pkg = (S.ytApp && isYt) ? 'com.google.android.youtube' : 'com.android.chrome';
-    location.href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=' + u.protocol.slice(0, -1) + ';package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(href) + ';end';
+    location.href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;package=com.google.android.youtube;S.browser_fallback_url=' + encodeURIComponent(href) + ';end';
   }
   setTimeout(render, 300);
 });
