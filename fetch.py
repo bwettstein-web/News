@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Fetches every source in sources.txt and writes feeds.json for the app.
+Runs on GitHub Actions (see .github/workflows/update.yml). Standard library only."""
+import json, re, time, hashlib, html, os
+import urllib.request, urllib.parse
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+
+UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+KEEP_DAYS = 30
+PER_SOURCE = 60
+CACHE_FILE = 'resolved.json'
+
+
+def get(url, timeout=20):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9',
+                                               'Cookie': 'CONSENT=YES+1; SOCS=CAI'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
+
+
+def local(tag):
+    return tag.rsplit('}', 1)[-1] if isinstance(tag, str) else ''
+
+
+def child(el, *names):
+    for c in el:
+        if local(c.tag) in names:
+            return c
+    return None
+
+
+def text(el, *names):
+    c = child(el, *names)
+    return (c.text or '').strip() if c is not None and c.text else ''
+
+
+def parse_date(s):
+    if not s:
+        return 0
+    try:
+        return int(parsedate_to_datetime(s).timestamp() * 1000)
+    except Exception:
+        pass
+    try:
+        return int(datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def parse_feed(body):
+    body = body.lstrip('\ufeff \r\n\t')
+    if not body.startswith('<'):
+        return None
+    try:
+        root = ET.fromstring(body.encode('utf-8'))
+    except ET.ParseError:
+        return None
+    kind = local(root.tag)
+    if kind not in ('rss', 'feed', 'RDF'):
+        return None
+    ch = child(root, 'channel')
+    chan = root if kind == 'feed' or ch is None else ch
+    title = html.unescape(text(chan, 'title'))
+    entries = [e for e in root if local(e.tag) == 'entry'] if kind == 'feed' else [e for e in root.iter() if local(e.tag) == 'item']
+    out = []
+    for e in entries:
+        if kind == 'feed':
+            links = [c for c in e if local(c.tag) == 'link']
+            pick = next((l for l in links if l.get('rel') in (None, 'alternate')), links[0] if links else None)
+            link = pick.get('href', '') if pick is not None else ''
+        else:
+            link = text(e, 'link')
+            if not link:
+                g = text(e, 'guid')
+                link = g if g.startswith('http') else ''
+        thumb = ''
+        vid = text(e, 'videoId')
+        if vid:
+            thumb = f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'
+        if not thumb:
+            for c in e.iter():
+                n = local(c.tag)
+                if n == 'thumbnail' and c.get('url'):
+                    thumb = c.get('url'); break
+                if n in ('content', 'enclosure') and c.get('url') and re.search(r'image|\.(jpe?g|png|webp)', (c.get('type') or '') + c.get('url'), re.I):
+                    thumb = c.get('url'); break
+        if not thumb:
+            desc = text(e, 'encoded') or text(e, 'description') or text(e, 'content', 'summary')
+            m = re.search(r'<img[^>]+src=["\']([^"\']+)', desc or '', re.I)
+            if m:
+                thumb = html.unescape(m.group(1))
+        t = html.unescape(re.sub(r'\s+', ' ', text(e, 'title'))) or '(untitled)'
+        guid = text(e, 'guid', 'id') or link or t
+        out.append({'title': t, 'link': link if link.startswith('http') else '',
+                    'date': parse_date(text(e, 'published', 'pubDate', 'updated', 'date', 'issued')),
+                    'thumb': thumb if thumb.startswith('http') else '', 'guid': guid,
+                    'short': '/shorts/' in link})
+    return {'title': title, 'items': out}
+
+
+def resolve(line):
+    """Turn what the user typed into (kind, feed_url, site)."""
+    s = line.strip()
+    if re.fullmatch(r'@[\w.\-]+', s):
+        s = 'https://www.youtube.com/' + s
+    if not re.match(r'https?://', s, re.I):
+        s = 'https://' + s
+    u = urllib.parse.urlparse(s)
+    host = u.hostname or ''
+    if re.search(r'(^|\.)youtube\.com$|^youtu\.be$', host):
+        q = urllib.parse.parse_qs(u.query)
+        if u.path.startswith('/feeds/'):
+            return 'yt', s, s
+        if 'list' in q and ('v' not in q or u.path == '/playlist'):
+            return 'yt', 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + q['list'][0], s
+        m = re.search(r'/channel/(UC[\w-]{22})', u.path)
+        if m:
+            return 'yt', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + m.group(1), s
+        page = get(s)
+        m = (re.search(r'feeds/videos\.xml\?channel_id=(UC[\w-]{22})', page) or
+             re.search(r'"externalId":"(UC[\w-]{22})"', page) or
+             re.search(r'"channelId":"(UC[\w-]{22})"', page))
+        if not m:
+            raise ValueError("couldn't find that YouTube channel")
+        return 'yt', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + m.group(1), s
+    body = get(s)
+    if parse_feed(body):
+        return 'web', s, f'{u.scheme}://{host}'
+    cands = []
+    for m in re.finditer(r'<link[^>]+>', body, re.I):
+        tag = m.group(0)
+        if re.search(r'rel=["\'][^"\']*alternate', tag, re.I) and re.search(r'type=["\'][^"\']*(rss|atom|xml)', tag, re.I):
+            h = re.search(r'href=["\']([^"\']+)', tag, re.I)
+            if h:
+                cands.append(urllib.parse.urljoin(s, html.unescape(h.group(1))))
+    origin = f'{u.scheme}://{host}'
+    cands += [origin + p for p in ('/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml', '/feeds/posts/default')]
+    for c in dict.fromkeys(cands):
+        try:
+            if parse_feed(get(c)):
+                return 'web', c, origin
+        except Exception:
+            pass
+    raise ValueError('no news feed found on that site')
+
+
+def main():
+    lines = []
+    for l in open('sources.txt', encoding='utf-8'):
+        l = l.strip()
+        if l and not l.startswith('#'):
+            lines.append(l)
+    cache = {}
+    if os.path.exists(CACHE_FILE):
+        try:
+            cache = json.load(open(CACHE_FILE))
+        except Exception:
+            cache = {}
+    old = {}
+    if os.path.exists('feeds.json'):
+        try:
+            old = json.load(open('feeds.json'))
+        except Exception:
+            old = {}
+    old_names = {s['id']: s.get('name') for s in old.get('sources', [])}
+    cutoff = (time.time() - KEEP_DAYS * 86400) * 1000
+
+    def work(line):
+        sid = 'g' + hashlib.md5(line.encode()).hexdigest()[:10]
+        src = {'id': sid, 'input': line, 'name': old_names.get(sid) or line, 'kind': 'web', 'feed': '', 'site': '', 'error': ''}
+        items = []
+        try:
+            if line in cache:
+                kind, feed, site = cache[line]
+            else:
+                kind, feed, site = resolve(line)
+                cache[line] = [kind, feed, site]
+            src.update(kind=kind, feed=feed, site=site)
+            parsed = None
+            for attempt in range(2):
+                try:
+                    parsed = parse_feed(get(feed)); break
+                except Exception:
+                    if attempt:
+                        raise
+                    time.sleep(2)
+            if not parsed:
+                raise ValueError('not a feed')
+            if parsed['title']:
+                src['name'] = parsed['title'][:60]
+            for it in parsed['items'][:PER_SOURCE]:
+                if it['date'] and it['date'] < cutoff:
+                    continue
+                it['src'] = sid
+                items.append(it)
+        except Exception as e:
+            src['error'] = str(e)[:120] or 'failed'
+        return src, items
+
+    with ThreadPoolExecutor(8) as ex:
+        results = list(ex.map(work, lines))
+
+    sources = [r[0] for r in results]
+    items = [i for r in results for i in r[1]]
+    # keep previously fetched items for sources that failed this time, so the feed doesn't empty out
+    failed = {s['id'] for s in sources if s['error']}
+    items += [i for i in old.get('items', []) if i.get('src') in failed and (i.get('date') or 0) >= cutoff]
+    items.sort(key=lambda i: i.get('date') or 0, reverse=True)
+
+    payload = {'sources': sources, 'items': items}
+    digest = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    if digest == old.get('digest'):
+        print('no changes')
+        return
+    payload['digest'] = digest
+    payload['updated'] = int(time.time() * 1000)
+    json.dump(payload, open('feeds.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({k: v for k, v in cache.items() if k in lines}, open(CACHE_FILE, 'w'), indent=1)
+    print(f'{len(sources)} sources, {len(items)} items, {len(failed)} failed')
+    for s in sources:
+        if s['error']:
+            print('  failed:', s['input'], '-', s['error'])
+
+
+if __name__ == '__main__':
+    main()

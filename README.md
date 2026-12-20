@@ -12,3 +12,6 @@ A compact all-in-one feed for YouTube channels and news sites, with alerts for n
 
 ## Adding sources
 Tap **+** and paste links, one per line: `@channelname`, YouTube channel or playlist links, website addresses, or RSS links.
+
+## How feeds load
+GitHub fetches everything in `sources.txt` about every 15 minutes (see `.github/workflows/update.yml`) and saves it as `feeds.json`, which the app reads. To add or remove sources, edit `sources.txt` on GitHub and commit.

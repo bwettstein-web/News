@@ -1,0 +1,27 @@
+name: Update feeds
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['sources.txt', 'fetch.py']
+permissions:
+  contents: write
+concurrency:
+  group: update-feeds
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 fetch.py
+      - name: Save feeds
+        run: |
+          git config user.name "feed-bot"
+          git config user.email "feed-bot@users.noreply.github.com"
+          git add feeds.json resolved.json
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "Update feeds"
+          git pull --rebase --autostash || true
+          git push

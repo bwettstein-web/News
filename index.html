@@ -131,7 +131,8 @@ dialog::backdrop{background:#0008}
       <span class="hint">YouTube channels (youtube.com/@name, channel links, or just @name), news sites (bbc.com/news) or RSS feed links. Playlists work too.</span>
       <textarea id="addTxt" placeholder="@mkbhd&#10;https://www.theverge.com&#10;https://feeds.bbci.co.uk/news/rss.xml"></textarea>
     </label>
-    <button class="btn" id="addGo" type="submit">Add</button>
+    <div class="row2"><button class="btn" id="addGo" type="submit">Add in app</button><a class="btn g ghl" target="_blank" rel="noopener">Add on GitHub (most reliable)</a></div>
+    <span class="hint" style="font-size:12.5px;color:var(--mute)">On GitHub, add each link on its own line in the list, then tap Commit changes. It shows up here within about 15 minutes.</span>
     <div class="log" id="addLog"></div>
   </form>
 </dialog>
@@ -149,7 +150,9 @@ dialog::backdrop{background:#0008}
     <label>Keep items for
       <select id="sAge"><option value="3">3 days</option><option value="7">1 week</option><option value="14">2 weeks</option><option value="30">1 month</option></select>
     </label>
-    <div><b style="font-size:13px">Your sources</b><div class="srcs" id="srcList" style="margin-top:6px"></div></div>
+    <div><b style="font-size:13px">Your sources</b><div class="srcs" id="srcList" style="margin-top:6px"></div>
+    <p class="hint" style="font-size:12.5px;color:var(--mute);margin:8px 0">Sources on your GitHub list load most reliably. To add or remove them, edit the list.</p>
+    <a class="btn g ghl" target="_blank" rel="noopener" style="display:inline-block">Edit my list on GitHub</a></div>
     <label>Backup or move your sources
       <span class="hint">Copy this text to save it. Paste text (or an OPML file's contents from another reader) and tap Import.</span>
       <textarea id="ioTxt"></textarea>
@@ -173,12 +176,17 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
 
 /* ---------- state ---------- */
-const SAMPLE = [
+const SAMPLE_UNUSED = [
   {id:'s1', kind:'yt', name:'Marques Brownlee', feed:'https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ', site:'https://www.youtube.com/@mkbhd'},
   {id:'s2', kind:'web', name:'BBC News', feed:'https://feeds.bbci.co.uk/news/rss.xml', site:'https://www.bbc.com/news'},
   {id:'s3', kind:'web', name:'The Verge', feed:'https://www.theverge.com/rss/index.xml', site:'https://www.theverge.com'}
 ];
-let sources = LS.get('sources', null) ?? SAMPLE;
+let mine = (LS.get('sources', []) || []).filter(s => !/^s[123]$/.test(s.id)); // sources added in the app
+let srv = LS.get('srv', []);   // sources from sources.txt on GitHub
+let sources = [];
+const sync = () => { sources = [...srv, ...mine] }; sync();
+let srvUpdated = LS.get('srvUpdated', 0);
+const GH = location.hostname.endsWith('github.io') ? 'https://github.com/' + location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1] + '/edit/main/sources.txt' : '';
 let items = LS.get('items', {});
 let read = new Set(LS.get('read', []));
 let seen = new Set(LS.get('seen', []));
@@ -188,7 +196,7 @@ let S = Object.assign({notYt:true, notWeb:false, shorts:false, light:false, int:
 let filter = 'all', srcFilter = null, query = '', shown = 150, fresh = new Set();
 
 const save = () => {
-  LS.set('sources', sources); LS.set('items', items); LS.set('read', [...read]);
+  LS.set('sources', mine); LS.set('srv', srv); LS.set('srvUpdated', srvUpdated); LS.set('items', items); LS.set('read', [...read]);
   LS.set('seen', [...seen]); LS.set('loaded', [...loaded]); LS.set('settings', S);
 };
 
@@ -316,11 +324,26 @@ function ingest(src, parsed){
   return newOnes;
 }
 async function refresh(manual){
-  if(busy || !sources.length) return;
+  if(busy) return;
   busy = true; $('bRef').classList.add('spin');
-  setStatus('Checking ' + sources.length + ' sources\u2026');
+  setStatus('Checking for new posts\u2026');
   const found = [];
-  const queue = [...sources];
+  // 1) feeds gathered by GitHub (reliable)
+  try{
+    const r = await fetch('feeds.json?t=' + Date.now(), {cache:'no-store'});
+    if(r.ok){
+      const d = await r.json();
+      srvUpdated = d.updated || 0;
+      srv = (d.sources || []).map(s => ({id: s.id, kind: s.kind === 'yt' ? 'yt' : 'web', name: s.name || s.input, feed: s.feed, site: s.site || s.input, input: s.input, server: true}));
+      for(const s of d.sources || []) if(s.error) errs[s.id] = s.error; else delete errs[s.id];
+      sync();
+      const by = {};
+      for(const it of d.items || []) (by[it.src] = by[it.src] || []).push(it);
+      for(const s of srv) found.push(...ingest(s, {items: by[s.id] || []}));
+    }
+  }catch(e){}
+  // 2) sources added in the app, through public relays
+  const queue = [...mine];
   const worker = async () => {
     while(queue.length){
       const src = queue.shift();
@@ -429,14 +452,14 @@ function render(){
   document.title = (unread ? '(' + unread + ') ' : '') + 'My feed';
   try{ unread ? navigator.setAppBadge?.(unread) : navigator.clearAppBadge?.() }catch(e){}
   const bad = Object.keys(errs).length;
-  setStatus(busy ? $('status').textContent : (S.last ? 'Updated ' + ago(S.last) + (ago(S.last) === 'now' ? '' : ' ago') + ' \u00B7 checks every ' + S.int + ' min' : '') + (bad ? ' \u00B7 ' + bad + ' source' + (bad > 1 ? 's' : '') + ' didn\u2019t load (dashed)' : ''));
+  setStatus(busy ? $('status').textContent : (srvUpdated ? 'New posts found by GitHub ' + ago(srvUpdated) + (ago(srvUpdated) === 'now' ? '' : ' ago') + ' \u00B7 app checks every ' + S.int + ' min' : (S.last ? 'Checked ' + ago(S.last) + ' ago \u00B7 waiting for the first GitHub update' : '')) + (bad ? ' \u00B7 ' + bad + ' source' + (bad > 1 ? 's' : '') + ' didn\u2019t load (dashed)' : ''));
 }
 function setStatus(t){ $('status').textContent = t }
 let tt; function toast(t){ const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 3500) }
 
 /* ---------- settings / sources ---------- */
 function renderSrcList(){
-  $('srcList').innerHTML = sources.map(s => '<div class="src"><i class="' + s.kind + '"></i><span>' + esc(s.name) + '<small>' + esc(errs[s.id] ? '\u26A0 ' + errs[s.id] : s.site || s.feed) + '</small></span><button data-del="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">\u2715</button></div>').join('') || '<div class="hint">No sources.</div>';
+  $('srcList').innerHTML = sources.map(s => '<div class="src"><i class="' + s.kind + '"></i><span>' + esc(s.name) + '<small>' + esc(errs[s.id] ? '\u26A0 ' + errs[s.id] : (s.server ? 'GitHub list \u00B7 ' : 'Added in app \u00B7 ') + (s.site || s.feed)) + '</small></span>' + (s.server ? '' : '<button data-del="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">\u2715</button>') + '</div>').join('') || '<div class="hint">No sources.</div>';
   $('ioTxt').value = JSON.stringify(sources.map(({id, ...r}) => r), null, 1);
 }
 function applyTheme(){ document.documentElement.classList.toggle('light', !!S.light); document.querySelector('meta[name=theme-color]').content = S.light ? '#f6f7fa' : '#12151c' }
@@ -450,9 +473,9 @@ async function addMany(lines){
       const r = await resolve(line);
       if(sources.some(s => s.feed === r.feed)){ out[out.length - 1] = '\u2022 already added: ' + r.name; continue }
       const src = {id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: r.kind, name: r.name.replace(/\s+/g, ' ').slice(0, 60), feed: r.feed, site: r.site};
-      sources.push(src); ingest(src, r.parsed); added++;
+      mine.push(src); sync(); ingest(src, r.parsed); added++;
       out[out.length - 1] = '\u2713 ' + src.name;
-    }catch(e){ out[out.length - 1] = '\u2717 ' + line + ' \u2014 ' + (e.message || 'failed') }
+    }catch(e){ out[out.length - 1] = '\u2717 ' + line + ' \u2014 ' + (e.message || 'failed') + (GH ? ' (add it to your GitHub list instead)' : '') }
     log.textContent = out.join('\n');
   }
   save(); render();
@@ -481,14 +504,14 @@ $('fAdd').onsubmit = async e => {
   if(!lines.length) return;
   $('addGo').disabled = true; $('addGo').textContent = 'Adding\u2026';
   const n = await addMany(lines);
-  $('addGo').disabled = false; $('addGo').textContent = 'Add';
+  $('addGo').disabled = false; $('addGo').textContent = 'Add in app';
   if(n){ $('addTxt').value = ''; toast('Added ' + n + ' source' + (n > 1 ? 's' : '')) }
 };
 $('srcList').onclick = e => {
   const b = e.target.closest('[data-del]'); if(!b) return;
   if(b.dataset.armed !== '1'){ b.dataset.armed = '1'; b.textContent = 'Remove?'; b.style.width = 'auto'; b.style.color = 'var(--yt)'; return }
   const id = b.dataset.del;
-  sources = sources.filter(s => s.id !== id); loaded.delete(id); delete errs[id];
+  mine = mine.filter(s => s.id !== id); sync(); loaded.delete(id); delete errs[id];
   if(srcFilter === id) srcFilter = null;
   prune(); save(); renderSrcList(); render();
 };
@@ -508,15 +531,16 @@ $('ioImp').onclick = async () => {
       urls = [...d.querySelectorAll('outline[xmlUrl]')].map(o => o.getAttribute('xmlUrl'));
     } else {
       const arr = JSON.parse(t);
-      for(const s of arr) if(s.feed && !sources.some(x => x.feed === s.feed)) sources.push({id: 'x' + Math.random().toString(36).slice(2, 10), kind: s.kind === 'yt' ? 'yt' : 'web', name: String(s.name || s.feed).slice(0, 60), feed: s.feed, site: s.site || ''});
+      for(const s of arr) if(s.feed && !sources.some(x => x.feed === s.feed)) mine.push({id: 'x' + Math.random().toString(36).slice(2, 10), kind: s.kind === 'yt' ? 'yt' : 'web', name: String(s.name || s.feed).slice(0, 60), feed: s.feed, site: s.site || ''});
     }
   }catch(e){ urls = t.split(/\s+/).filter(x => /^https?:|^@/.test(x)) }
   if(urls.length){ $('dSet').close(); openAdd(); $('addTxt').value = urls.join('\n'); $('fAdd').requestSubmit(); return }
-  save(); renderSrcList(); render(); refresh(false); toast('Imported');
+  sync(); save(); renderSrcList(); render(); refresh(false); toast('Imported');
 };
 document.addEventListener('visibilitychange', () => { if(!document.hidden && (!S.last || Date.now() - S.last > 60000)) refresh(false) });
 
 /* ---------- start ---------- */
+document.querySelectorAll('.ghl').forEach(a => GH ? a.href = GH : a.remove());
 applyTheme();
 render();
 schedule();
