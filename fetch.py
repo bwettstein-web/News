@@ -64,6 +64,8 @@ def parse_feed(body):
     ch = child(root, 'channel')
     chan = root if kind == 'feed' or ch is None else ch
     title = html.unescape(text(chan, 'title'))
+    au = child(chan, 'author')
+    author = html.unescape(text(au, 'name')) if au is not None else ''
     entries = [e for e in root if local(e.tag) == 'entry'] if kind == 'feed' else [e for e in root.iter() if local(e.tag) == 'item']
     out = []
     for e in entries:
@@ -105,7 +107,7 @@ def parse_feed(body):
                     'date': parse_date(text(e, 'published', 'pubDate', 'updated', 'date', 'issued')),
                     'thumb': thumb if thumb.startswith('http') else '', 'guid': guid,
                     'short': '/shorts/' in link})
-    return {'title': title, 'items': out}
+    return {'title': title, 'author': author, 'items': out}
 
 
 def resolve(line):
@@ -221,8 +223,10 @@ def main():
                 parsed = load(feed)
             if not parsed:
                 raise ValueError('not a feed')
-            if parsed['title'] and not (kind == 'yt' and ch and src['name'] != line):
-                src['name'] = re.sub(r'^(Uploads from|Videos from) ', '', parsed['title'])[:60]
+            nm = parsed.get('author') if kind == 'yt' else ''
+            nm = nm or parsed['title']
+            if nm and not (kind == 'yt' and nm in ('Videos', 'Uploads')):
+                src['name'] = re.sub(r'^(Uploads from|Videos from) ', '', nm)[:60]
             m = re.search(r'podcasts\.apple\.com/.*?id(\d+)', site)
             if m:
                 try:
