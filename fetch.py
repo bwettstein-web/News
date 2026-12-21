@@ -110,6 +110,33 @@ def parse_feed(body):
     return {'title': title, 'author': author, 'items': out}
 
 
+def scrape(url, old_dates):
+    """For sites with no working feed: read article links straight off a page."""
+    body = get(url)
+    host = urllib.parse.urlparse(url).hostname
+    title = re.search(r'<title[^>]*>(.*?)</title>', body, re.S | re.I)
+    seen, out = set(), []
+    now = int(time.time() * 1000)
+    for m in re.finditer(r'<a\b[^>]*href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', body, re.S | re.I):
+        href = urllib.parse.urljoin(url, html.unescape(m.group(1)))
+        u = urllib.parse.urlparse(href)
+        if u.hostname != host or href.rstrip('/') == url.rstrip('/'):
+            continue
+        if re.search(r'/(page|tag|category|author|about|contact|privacy|terms|search|login|feed|newsletter)(/|$)', u.path):
+            continue
+        t = html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', m.group(2)))).strip()
+        if len(t) < 25 or len(t) > 200 or href in seen:
+            continue
+        seen.add(href)
+        out.append({'title': t, 'link': href, 'date': old_dates.get(href, now), 'thumb': '', 'guid': href, 'short': False})
+        if len(out) >= 40:
+            break
+    if not out:
+        raise ValueError('no articles found on that page')
+    name = html.unescape(title.group(1)).strip() if title else host
+    return {'title': re.split(r'\s[|\-\u2013]\s', name)[-1].strip() or host, 'author': '', 'items': out}
+
+
 def resolve(line):
     """Turn what the user typed into (kind, feed_url, site)."""
     s = line.strip()
@@ -191,6 +218,14 @@ def main():
         src = {'id': sid, 'input': line, 'name': old_names.get(sid) or line, 'kind': 'web', 'feed': '', 'site': '', 'error': ''}
         items = []
         try:
+            if line.lower().startswith('scrape:'):
+                page = line.split(':', 1)[1].strip()
+                old_dates = {i['link']: i['date'] for i in old.get('items', []) if i.get('src') == sid}
+                parsed = scrape(page, old_dates)
+                src.update(kind='web', feed=page, site=page)
+                src['name'] = parsed['title'][:60]
+                items.extend(dict(it, src=sid) for it in parsed['items'])
+                return src, items
             if line in cache:
                 kind, feed, site = cache[line]
             else:

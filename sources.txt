@@ -2,6 +2,7 @@
 # YouTube: @channelname, a channel link, or a playlist link
 # Websites: the site address (like bbc.com/news) or its RSS feed link
 # After you save this file, your app updates within a few minutes.
+# For a site with no working feed, put scrape: in front of a page that lists its newest articles.
 
 # YouTube
 https://www.youtube.com/@SuiteSound_Music/videos
@@ -23,10 +24,7 @@ https://www.youtube.com/@becomingsomethingpod/videos
 https://www.youtube.com/@ThePorch/videos
 
 # Websites
-https://all3dp.com/3d-printing-news/feed/
-https://all3dp.com/recent/feed/
-https://all3dp.com/feed/rss/
-https://all3dp.com/rss
+scrape:https://all3dp.com/recent/
 https://jaysbrickblog.com/category/news/
 
 # Podcasts
