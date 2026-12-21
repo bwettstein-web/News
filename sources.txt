@@ -23,7 +23,10 @@ https://www.youtube.com/@becomingsomethingpod/videos
 https://www.youtube.com/@ThePorch/videos
 
 # Websites
-https://all3dp.com/feed/
+https://all3dp.com/3d-printing-news/feed/
+https://all3dp.com/recent/feed/
+https://all3dp.com/feed/rss/
+https://all3dp.com/rss
 https://jaysbrickblog.com/category/news/
 
 # Podcasts
