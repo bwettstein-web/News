@@ -56,7 +56,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
   </div>
   <div class="tools">
     <div class="tabs" id="tabs">
-      <button data-f="all" class="on">All</button><button data-f="yt">Videos</button><button data-f="web">News</button><button data-f="unread">Unread</button>
+      <button data-f="all" class="on">All</button><button data-f="yt">Videos</button><button data-f="web">News</button><button data-f="read">Read <span id="rc"></span></button>
     </div>
     <input id="q" type="search" placeholder="Search" aria-label="Search feed">
   </div>
@@ -74,7 +74,13 @@ main{max-width:1400px;margin:auto;padding:4px 6px 80px}
 .row .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.28;font-weight:600}
 .row .m{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .m b{color:var(--ink);font-weight:500;opacity:.8}
-.read .t{font-weight:400;color:var(--mute)}
+.rw{position:relative}
+.rw .row{padding-right:44px}
+.feed.grid .rw .row{padding-right:0}
+.x{position:absolute;top:2px;right:0;width:40px;height:40px;border:0;border-radius:10px;background:var(--bg3);color:var(--mute);font-size:15px}
+.feed.grid .x{top:4px;right:4px;width:34px;height:34px;background:#000a;color:#fff}
+#rc{font-weight:500;opacity:.7}
+#rc:empty{display:none}
 .new .m::after{content:" • new";color:var(--acc);font-weight:600}
 /* list: small thumbs */
 .feed.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));column-gap:14px}
@@ -148,6 +154,9 @@ dialog::backdrop{background:#0008}
     <label>Check for new content every
       <select id="sInt"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select>
     </label>
+    <label>Keep opened items in the Read tab for
+      <select id="sKeep"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="5">5 days</option><option value="7">1 week</option></select>
+    </label>
     <label>Keep items for
       <select id="sAge"><option value="3">3 days</option><option value="7">1 week</option><option value="14">2 weeks</option><option value="30">1 month</option></select>
     </label>
@@ -189,7 +198,9 @@ const sync = () => { sources = [...srv, ...mine] }; sync();
 let srvUpdated = LS.get('srvUpdated', 0);
 const GH = location.hostname.endsWith('github.io') ? 'https://github.com/' + location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1] + '/edit/main/sources.txt' : '';
 let items = LS.get('items', {});
-let read = new Set(LS.get('read', []));
+// readAt: item id -> when you opened it (shows in the Read tab). done: read items that have expired (hidden for good).
+let readAt = LS.get('readAt', null) || Object.fromEntries((LS.get('read', []) || []).map(id => [id, Date.now()]));
+let done = new Set(LS.get('done', []));
 let seen = new Set(LS.get('seen', []));
 let loaded = new Set(LS.get('loaded', []));   // sources fetched at least once
 let errs = {};
@@ -197,7 +208,7 @@ let S = Object.assign({notYt:true, notWeb:false, shorts:false, light:false, int:
 let filter = 'all', srcFilter = null, query = '', shown = 150, fresh = new Set();
 
 const save = () => {
-  LS.set('sources', mine); LS.set('srv', srv); LS.set('srvUpdated', srvUpdated); LS.set('items', items); LS.set('read', [...read]);
+  LS.set('sources', mine); LS.set('srv', srv); LS.set('srvUpdated', srvUpdated); LS.set('items', items); LS.set('readAt', readAt); LS.set('done', [...done]);
   LS.set('seen', [...seen]); LS.set('loaded', [...loaded]); LS.set('settings', S);
 };
 
@@ -369,7 +380,9 @@ function prune(){
   items = Object.fromEntries(keep.map(i => [i.id, i]));
   // keep seen list bounded but larger than items so old ones don't re-alert
   if(seen.size > 6000) seen = new Set([...seen].slice(-4000));
-  for(const r of read) if(!items[r]) read.delete(r);
+  const keepR = Date.now() - (S.keepRead || 3) * 864e5;
+  for(const r in readAt){ if(!items[r]) delete readAt[r]; else if(readAt[r] < keepR){ delete readAt[r]; done.add(r) } }
+  for(const d of done) if(!items[d]) done.delete(d);
 }
 function schedule(){
   clearInterval(timer);
@@ -419,10 +432,11 @@ function visible(){
   return Object.values(items).filter(i =>
     names[i.src] !== undefined &&
     !(S.shorts && i.short) &&
-    (filter === 'all' || (filter === 'unread' ? !read.has(i.id) : i.kind === filter)) &&
+    !done.has(i.id) &&
+    (filter === 'read' ? (i.id in readAt) : !(i.id in readAt) && (filter === 'all' || i.kind === filter)) &&
     (!srcFilter || i.src === srcFilter) &&
     (!q || i.title.toLowerCase().includes(q) || names[i.src].toLowerCase().includes(q))
-  ).sort((a, b) => b.date - a.date);
+  ).sort(filter === 'read' ? (a, b) => readAt[b.id] - readAt[a.id] : (a, b) => b.date - a.date);
 }
 function render(){
   const names = Object.fromEntries(sources.map(s => [s.id, s.name]));
@@ -433,21 +447,27 @@ function render(){
     feed.innerHTML = '<div class="empty">No sources yet.<br><button class="btn" id="eAdd">Add your first channel or site</button></div>';
     $('eAdd').onclick = () => openAdd();
   } else if(!list.length){
-    feed.innerHTML = '<div class="empty">' + (Object.keys(items).length ? 'Nothing matches.' : 'Loading your feed\u2026') + '</div>';
+    feed.innerHTML = '<div class="empty">' + (filter === 'read' && !query ? 'Nothing here yet. Things you open move here and stay for ' + (S.keepRead || 3) + ' day' + ((S.keepRead || 3) > 1 ? 's' : '') + ', so you can finish them later.' : Object.keys(items).length ? (query || srcFilter ? 'Nothing matches.' : 'You\u2019re all caught up.') : 'Loading your feed\u2026') + '</div>';
   } else {
     const showImg = S.density !== 'compact';
     feed.innerHTML = list.slice(0, shown).map(i => {
       const th = showImg ? (i.thumb ? '<div class="th" style="background-image:url(&quot;' + esc(i.thumb) + '&quot;)"></div>' : '<div class="th noimg">' + esc((names[i.src] || '?')[0]) + '</div>') : '<span class="k"></span>';
-      return '<a class="row ' + i.kind + (read.has(i.id) ? ' read' : '') + (fresh.has(i.id) ? ' new' : '') + '" href="' + esc(i.link) + '" target="_blank" rel="noopener" data-id="' + esc(i.id) + '">' + th +
-        '<div><div class="t">' + esc(i.title) + '</div><div class="m"><b>' + esc(names[i.src]) + '</b> \u00B7 ' + ago(i.date) + (i.short ? ' \u00B7 Short' : '') + '</div></div></a>';
+      const inRead = filter === 'read';
+      const left = inRead ? Math.max(0, Math.ceil(((S.keepRead || 3) * 864e5 - (Date.now() - readAt[i.id])) / 864e5)) : 0;
+      const a = '<a class="row ' + i.kind + (fresh.has(i.id) ? ' new' : '') + '" href="' + esc(i.link) + '" target="_blank" rel="noopener" data-id="' + esc(i.id) + '">' + th +
+        '<div><div class="t">' + esc(i.title) + '</div><div class="m"><b>' + esc(names[i.src]) + '</b> \u00B7 ' + ago(i.date) + (i.short ? ' \u00B7 Short' : '') + (inRead ? ' \u00B7 opened ' + ago(readAt[i.id]) + (ago(readAt[i.id]) === 'now' ? '' : ' ago') + ', leaves in ' + left + 'd' : '') + '</div></div></a>';
+      return inRead ? '<div class="rw">' + a + '<button class="x" data-x="' + esc(i.id) + '" aria-label="Done, remove now" title="Done, remove now">\u2715</button></div>' : a;
     }).join('') + (list.length > shown ? '<button class="more" id="more">Show more (' + (list.length - shown) + ')</button>' : '');
     const m = $('more'); if(m) m.onclick = () => { shown += 200; render() };
   }
   // chips
   const unreadBy = {};
-  for(const i of Object.values(items)) if(!read.has(i.id) && !(S.shorts && i.short)) unreadBy[i.src] = (unreadBy[i.src] || 0) + 1;
+  for(const i of Object.values(items)) if(!(i.id in readAt) && !done.has(i.id) && !(S.shorts && i.short)) unreadBy[i.src] = (unreadBy[i.src] || 0) + 1;
   $('chips').innerHTML = sources.length ? '<button class="chip' + (srcFilter ? '' : ' on') + '" data-s="">All sources</button>' + sources.map(s =>
     '<button class="chip' + (srcFilter === s.id ? ' on' : '') + (errs[s.id] ? ' err' : '') + '" data-s="' + esc(s.id) + '" title="' + esc(errs[s.id] || s.name) + '"><i class="' + s.kind + '"></i>' + esc(s.name) + (unreadBy[s.id] ? ' <b>' + unreadBy[s.id] + '</b>' : '') + '</button>').join('') : '';
+  const nRead = Object.keys(readAt).filter(id => items[id] && !(S.shorts && items[id].short)).length;
+  $('rc').textContent = nRead || '';
+  $('bAll').title = $('bAll').ariaLabel = filter === 'read' ? 'Clear the Read tab' : 'Move all to Read';
   const unread = Object.values(unreadBy).reduce((a, b) => a + b, 0);
   $('nb').textContent = unread ? (unread > 999 ? '999+' : unread) : '';
   document.title = (unread ? '(' + unread + ') ' : '') + 'My feed';
@@ -488,15 +508,23 @@ $('bRef').onclick = () => refresh(true);
 $('bAdd').onclick = openAdd;
 $('bSet').onclick = () => { renderSrcList(); $('dSet').showModal() };
 $('bDen').onclick = () => { S.density = {compact:'list', list:'grid', grid:'compact'}[S.density]; save(); render(); toast({compact:'Compact text', list:'List with thumbnails', grid:'Thumbnail grid'}[S.density]) };
-$('bAll').onclick = () => { visible().forEach(i => read.add(i.id)); fresh.clear(); save(); render(); toast('Marked as read') };
+$('bAll').onclick = () => {
+  const list = visible(), now = Date.now();
+  if(!list.length) return;
+  if(filter === 'read'){ list.forEach(i => { delete readAt[i.id]; done.add(i.id) }); toast('Read tab cleared') }
+  else { list.forEach(i => readAt[i.id] = now); fresh.clear(); toast('Moved ' + list.length + ' to Read') }
+  save(); render();
+};
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if(e.target === d) d.close() }));
 $('tabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; filter = b.dataset.f; shown = 150; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render() };
 $('chips').onclick = e => { const b = e.target.closest('.chip'); if(!b) return; srcFilter = b.dataset.s || null; shown = 150; render() };
 let qt; $('q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { query = e.target.value.trim(); shown = 150; render() }, 150) };
 $('feed').addEventListener('click', e => {
+  const x = e.target.closest('[data-x]');
+  if(x){ e.preventDefault(); delete readAt[x.dataset.x]; done.add(x.dataset.x); save(); render(); return }
   const a = e.target.closest('a.row'); if(!a) return;
-  read.add(a.dataset.id); fresh.delete(a.dataset.id); a.classList.add('read'); a.classList.remove('new'); save();
+  readAt[a.dataset.id] = Date.now(); fresh.delete(a.dataset.id); save();
     const href = a.getAttribute('href');
   // Optional: send YouTube links straight to the YouTube app on Android. Everything else is a normal link (new Chrome tab).
   if(S.ytApp && /Android/i.test(navigator.userAgent) && /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(href)){
@@ -528,6 +556,7 @@ const bindSw = (id, key, after) => { const el = $(id); el.checked = !!S[key]; el
   S[key] = el.checked; save(); after?.(); render() } };
 bindSw('sNotYt', 'notYt'); bindSw('sNotWeb', 'notWeb'); bindSw('sShorts', 'shorts'); bindSw('sYtApp', 'ytApp'); bindSw('sLight', 'light', applyTheme);
 $('sInt').value = String(S.int); $('sInt').onchange = e => { S.int = +e.target.value; save(); schedule(); render() };
+$('sKeep').value = String(S.keepRead || 3); $('sKeep').onchange = e => { S.keepRead = +e.target.value; prune(); save(); render() };
 $('sAge').value = String(S.age); $('sAge').onchange = e => { S.age = +e.target.value; prune(); save(); render() };
 $('sProxy').value = S.proxy; $('sProxy').onchange = e => { const v = e.target.value.trim(); S.proxy = /^https:\/\//.test(v) ? v : ''; e.target.value = S.proxy; save() };
 $('ioCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('ioTxt').value); toast('Copied') }catch(e){ $('ioTxt').select(); toast('Select and copy the text') } };
