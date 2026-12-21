@@ -93,10 +93,5 @@
   "yt",
   "https://www.youtube.com/feeds/videos.xml?channel_id=UCvot08iHtei5WItdADfZl5g",
   "https://www.youtube.com/@ThePorch/videos"
- ],
- "https://all3dp.com/3d-printing-news/feed/": [
-  "web",
-  "https://all3dp.com/feed/newsfeed",
-  "https://all3dp.com"
  ]
 }
