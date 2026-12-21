@@ -88,5 +88,15 @@
   "web",
   "https://rss.pdrl.fm/9eee36/feeds.megaphone.fm/TPOR8396956007",
   "https://podcasts.apple.com/us/podcast/the-pour-over-politically-neutral-christ-first-news/id1583657464"
+ ],
+ "https://www.youtube.com/@becomingsomethingpod/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCz85jke2lw0mZrI4e7vjg3g",
+  "https://www.youtube.com/@becomingsomethingpod/videos"
+ ],
+ "https://www.youtube.com/@ThePorch/videos": [
+  "yt",
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCvot08iHtei5WItdADfZl5g",
+  "https://www.youtube.com/@ThePorch/videos"
  ]
 }
