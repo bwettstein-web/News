@@ -132,8 +132,6 @@ def scrape(url, old_dates):
         if len(out) >= 40:
             break
     if not out:
-        links = re.findall(r'href=["\']([^"\']+)', body)
-        open('debug.txt','w').write('\n'.join(links) + '\n=====\n' + body)
         raise ValueError('no articles found on that page')
     name = html.unescape(title.group(1)).strip() if title else host
     return {'title': re.split(r'\s[|\-\u2013]\s', name)[-1].strip() or host, 'author': '', 'items': out}

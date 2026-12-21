@@ -24,7 +24,7 @@ https://www.youtube.com/@becomingsomethingpod/videos
 https://www.youtube.com/@ThePorch/videos
 
 # Websites
-scrape:https://all3dp.com/recent/
+https://all3dp.com/feed/newsfeed
 https://jaysbrickblog.com/category/news/
 
 # Podcasts
