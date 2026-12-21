@@ -352,6 +352,10 @@ async function refresh(manual){
       const by = {};
       for(const it of d.items || []) (by[it.src] = by[it.src] || []).push(it);
       for(const s of srv) found.push(...ingest(s, {items: by[s.id] || []}));
+      // drop anything GitHub no longer lists (e.g. Shorts and live streams that are now filtered out)
+      const keepIds = new Set((d.items || []).map(it => it.src + '|' + it.guid));
+      const srvIds = new Set(srv.map(s => s.id));
+      for(const k in items) if(srvIds.has(items[k].src) && !keepIds.has(k)) delete items[k];
     }
   }catch(e){}
   // 2) sources added in the app, through public relays

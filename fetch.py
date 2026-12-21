@@ -195,18 +195,34 @@ def main():
                 kind, feed, site = resolve(line)
                 cache[line] = [kind, feed, site]
             src.update(kind=kind, feed=feed, site=site)
+            def load(url):
+                for attempt in range(2):
+                    try:
+                        return parse_feed(get(url))
+                    except Exception:
+                        if attempt:
+                            raise
+                        time.sleep(2)
             parsed = None
-            for attempt in range(2):
+            ch = re.search(r'channel_id=UC([\w-]{22})', feed)
+            if kind == 'yt' and ch:
+                # Only the channel's regular videos (its Videos tab): no Shorts, live streams or podcasts tab
                 try:
-                    parsed = parse_feed(get(feed)); break
+                    p = load('https://www.youtube.com/feeds/videos.xml?playlist_id=UULF' + ch.group(1))
+                    if p and p['items']:
+                        parsed = p
                 except Exception:
-                    if attempt:
-                        raise
-                    time.sleep(2)
+                    pass
+                if parsed is None:
+                    parsed = load(feed)
+                    if parsed:
+                        parsed['items'] = [i for i in parsed['items'] if not i['short']]
+            else:
+                parsed = load(feed)
             if not parsed:
                 raise ValueError('not a feed')
-            if parsed['title']:
-                src['name'] = parsed['title'][:60]
+            if parsed['title'] and not (kind == 'yt' and ch and src['name'] != line):
+                src['name'] = re.sub(r'^(Uploads from|Videos from) ', '', parsed['title'])[:60]
             m = re.search(r'podcasts\.apple\.com/.*?id(\d+)', site)
             if m:
                 try:
