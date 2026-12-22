@@ -244,16 +244,21 @@ def main():
             ch = re.search(r'channel_id=UC([\w-]{22})', feed)
             if kind == 'yt' and ch:
                 # Only the channel's regular videos (its Videos tab): no Shorts, live streams or podcasts tab
-                try:
-                    p = load('https://www.youtube.com/feeds/videos.xml?playlist_id=UULF' + ch.group(1))
-                    if p and p['items']:
-                        parsed = p
-                except Exception:
-                    pass
+                # Never fall back to the full channel feed: it includes Shorts and live streams.
+                # If YouTube doesn't answer, keep the last good videos and try again next run.
+                for attempt in range(4):
+                    try:
+                        p = parse_feed(get('https://www.youtube.com/feeds/videos.xml?playlist_id=UULF' + ch.group(1)))
+                        if p and p['items']:
+                            parsed = p
+                            break
+                    except Exception:
+                        pass
+                    time.sleep(3 + attempt * 3)
                 if parsed is None:
-                    parsed = load(feed)
-                    if parsed:
-                        parsed['items'] = [i for i in parsed['items'] if not i['short']]
+                    raise ValueError('YouTube did not answer this time')
+                for it in parsed['items']:
+                    it['v'] = 1  # came from the videos-only list
             else:
                 parsed = load(feed)
             if not parsed:
@@ -288,7 +293,9 @@ def main():
     items = [i for r in results for i in r[1]]
     # keep previously fetched items for sources that failed this time, so the feed doesn't empty out
     failed = {s['id'] for s in sources if s['error']}
-    items += [i for i in old.get('items', []) if i.get('src') in failed and (i.get('date') or 0) >= cutoff]
+    yt_ids = {s['id'] for s in sources if s['kind'] == 'yt'}
+    items += [i for i in old.get('items', []) if i.get('src') in failed and (i.get('date') or 0) >= cutoff
+              and (i.get('src') not in yt_ids or i.get('v'))]  # never keep old Shorts/live items
     items.sort(key=lambda i: i.get('date') or 0, reverse=True)
 
     payload = {'sources': sources, 'items': items}
