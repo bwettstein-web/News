@@ -1,4 +1,4 @@
 import re, fetch
-for vid in ['NMvJ25rnIzk','l6FYeFumuJs','5TT-8dsBxfc','dQw4w9WgXcQ']:
+for vid in ['NMvJ25rnIzk','l6FYeFumuJs']:
     p = fetch.get('https://www.youtube.com/watch?v=' + vid)
-    print(vid, [m for m in ['liveBroadcastDetails','isLiveNow','isLiveContent','wasLive','"isLive"','startTimestamp','LIVE_STREAM','isLiveBroadcast','"live"'] if m in p], re.findall(r'.{30}isLiveContent.{20}', p)[:2], re.findall(r'.{20}liveBroadcastDetails.{60}', p)[:1])
+    print(vid, re.findall(r'<title>.{0,80}', p)[:1], re.findall(r'"playabilityStatus":\{.{0,150}', p)[:1], 'ytInitialPlayerResponse' in p, re.findall(r'"status":"[A-Z_]+"', p)[:3])
