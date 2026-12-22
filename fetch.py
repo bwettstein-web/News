@@ -144,10 +144,18 @@ except Exception:
     VIDEOS = {}
 
 
+CHECKS = 0
+
+
 def video_type(vid):
     """'video', 'live' or 'short' for a YouTube video, from its watch page. Unknown -> 'unknown' (skipped for now)."""
+    global CHECKS
     if vid in VIDEOS:
         return VIDEOS[vid]
+    if CHECKS >= 60:   # spread the first big batch over several runs so YouTube doesn't block us
+        return 'unknown'
+    CHECKS += 1
+    time.sleep(0.5)
     try:
         page = get('https://www.youtube.com/watch?v=' + vid)
     except Exception:
@@ -258,13 +266,13 @@ def main():
                 cache[line] = [kind, feed, site]
             src.update(kind=kind, feed=feed, site=site)
             def load(url):
-                for attempt in range(2):
+                for attempt in range(3):
                     try:
                         return parse_feed(get(url))
                     except Exception:
-                        if attempt:
+                        if attempt == 2:
                             raise
-                        time.sleep(2)
+                        time.sleep(5 + attempt * 10)
             parsed = None
             ch = re.search(r'channel_id=UC([\w-]{22})', feed)
             if kind == 'yt' and ch:
@@ -308,7 +316,7 @@ def main():
             src['error'] = str(e)[:120] or 'failed'
         return src, items
 
-    with ThreadPoolExecutor(8) as ex:
+    with ThreadPoolExecutor(3) as ex:
         results = list(ex.map(work, lines))
 
     sources = [r[0] for r in results]
