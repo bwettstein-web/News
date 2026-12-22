@@ -137,37 +137,55 @@ def scrape(url, old_dates):
     return {'title': re.split(r'\s[|\-\u2013]\s', name)[-1].strip() or host, 'author': '', 'items': out}
 
 
-VIDEO_CACHE = 'video_cache.json'
-try:
-    VIDEOS = json.load(open(VIDEO_CACHE))
-except Exception:
-    VIDEOS = {}
+UNITS = {'s': 1, 'sec': 1, 'second': 1, 'm': 60, 'min': 60, 'minute': 60, 'h': 3600, 'hr': 3600, 'hour': 3600,
+         'd': 86400, 'day': 86400, 'w': 604800, 'wk': 604800, 'week': 604800, 'mo': 2592000, 'month': 2592000,
+         'y': 31536000, 'yr': 31536000, 'year': 31536000}
 
 
-CHECKS = 0
+def videos_tab(channel_id, old_dates):
+    """The channel's Videos tab: regular uploads only (no Shorts, no live streams)."""
+    page = get(f'https://www.youtube.com/channel/{channel_id}/videos')
+    m = re.search(r'var ytInitialData = (\{.*?\});</script>', page, re.S)
+    if not m:
+        raise ValueError('YouTube page did not load')
+    data = json.loads(m.group(1))
+    found = []
 
-
-def video_type(vid):
-    """'video', 'live' or 'short' for a YouTube video, from its watch page. Unknown -> 'unknown' (skipped for now)."""
-    global CHECKS
-    if vid in VIDEOS:
-        return VIDEOS[vid]
-    if CHECKS >= 60:   # spread the first big batch over several runs so YouTube doesn't block us
-        return 'unknown'
-    CHECKS += 1
-    time.sleep(0.5)
-    try:
-        page = get('https://www.youtube.com/watch?v=' + vid)
-    except Exception:
-        return 'unknown'
-    if '"isLiveContent":true' in page or '"isUpcoming":true' in page or '"isLive":true' in page:
-        t = 'live'
-    elif '"isLiveContent":false' in page:
-        t = 'short' if re.search(r'"canonicalUrl":"[^"]*/shorts/|<link rel="canonical" href="[^"]*/shorts/', page) else 'video'
-    else:
-        return 'unknown'
-    VIDEOS[vid] = t
-    return t
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get('lockupViewModel'), dict):
+                found.append(o['lockupViewModel'])
+            for x in o.values():
+                walk(x)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(data)
+    name = re.search(r'<meta property="og:title" content="([^"]*)"', page)
+    now = int(time.time() * 1000)
+    out = []
+    for lv in found:
+        vid = lv.get('contentId')
+        if not vid or lv.get('contentType') != 'LOCKUP_CONTENT_TYPE_VIDEO':
+            continue
+        texts = re.findall(r'"content": "((?:[^"\\]|\\.){1,300})"', json.dumps(lv, ensure_ascii=False))
+        texts = [json.loads('"' + t + '"') for t in texts]
+        if not texts:
+            continue
+        when = next((t for t in texts if re.search(r'\bago\b', t)), '')
+        if re.search(r'stream|premier|live', when, re.I):
+            continue
+        guid = 'yt:video:' + vid
+        date = old_dates.get(guid)
+        if not date:
+            tm = re.search(r'(\d+)\s*(mo|[a-z]+?)s?\s+ago', when.lower())
+            secs = int(tm.group(1)) * UNITS.get(tm.group(2), 86400) if tm else 0
+            date = now - secs * 1000
+        out.append({'title': texts[0], 'link': 'https://www.youtube.com/watch?v=' + vid, 'date': date,
+                    'thumb': f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg', 'guid': guid, 'short': False, 'v': 1})
+    if not out:
+        raise ValueError('no videos found on the Videos tab')
+    return {'title': html.unescape(name.group(1)) if name else '', 'author': '', 'items': out}
 
 
 def resolve(line):
@@ -277,18 +295,15 @@ def main():
             ch = re.search(r'channel_id=UC([\w-]{22})', feed)
             if kind == 'yt' and ch:
                 # Only the channel's regular videos (its Videos tab): no Shorts, live streams or podcasts tab
-                # Full channel feed, then drop Shorts and live streams (checked once per video, see video_type)
-                parsed = load(feed)
-                if parsed:
-                    keep = []
-                    for it in parsed['items']:
-                        vid = it['guid'].split(':')[-1]
-                        t = 'short' if it['short'] else video_type(vid)
-                        if t == 'video':
-                            keep.append(it)
-                    parsed['items'] = keep
-                for it in parsed['items']:
-                    it['v'] = 1  # came from the videos-only list
+                old_dates = {i['guid']: i['date'] for i in old.get('items', []) if i.get('src') == sid and i.get('v')}
+                for attempt in range(3):
+                    try:
+                        parsed = videos_tab('UC' + ch.group(1), old_dates)
+                        break
+                    except Exception:
+                        if attempt == 2:
+                            raise
+                        time.sleep(5 + attempt * 10)
             else:
                 parsed = load(feed)
             if not parsed:
@@ -328,7 +343,6 @@ def main():
               and (i.get('src') not in yt_ids or i.get('v'))]  # never keep old Shorts/live items
     items.sort(key=lambda i: i.get('date') or 0, reverse=True)
 
-    json.dump(dict(list(VIDEOS.items())[-5000:]), open(VIDEO_CACHE, 'w'))
     payload = {'sources': sources, 'items': items}
     digest = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     if digest == old.get('digest'):
