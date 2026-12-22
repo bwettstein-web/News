@@ -137,6 +137,31 @@ def scrape(url, old_dates):
     return {'title': re.split(r'\s[|\-\u2013]\s', name)[-1].strip() or host, 'author': '', 'items': out}
 
 
+VIDEO_CACHE = 'video_cache.json'
+try:
+    VIDEOS = json.load(open(VIDEO_CACHE))
+except Exception:
+    VIDEOS = {}
+
+
+def video_type(vid):
+    """'video', 'live' or 'short' for a YouTube video, from its watch page. Unknown -> 'unknown' (skipped for now)."""
+    if vid in VIDEOS:
+        return VIDEOS[vid]
+    try:
+        page = get('https://www.youtube.com/watch?v=' + vid)
+    except Exception:
+        return 'unknown'
+    if '"isLiveContent":true' in page or '"isUpcoming":true' in page or '"isLive":true' in page:
+        t = 'live'
+    elif '"isLiveContent":false' in page:
+        t = 'short' if re.search(r'"canonicalUrl":"[^"]*/shorts/|<link rel="canonical" href="[^"]*/shorts/', page) else 'video'
+    else:
+        return 'unknown'
+    VIDEOS[vid] = t
+    return t
+
+
 def resolve(line):
     """Turn what the user typed into (kind, feed_url, site)."""
     s = line.strip()
@@ -244,19 +269,16 @@ def main():
             ch = re.search(r'channel_id=UC([\w-]{22})', feed)
             if kind == 'yt' and ch:
                 # Only the channel's regular videos (its Videos tab): no Shorts, live streams or podcasts tab
-                # Never fall back to the full channel feed: it includes Shorts and live streams.
-                # If YouTube doesn't answer, keep the last good videos and try again next run.
-                for attempt in range(4):
-                    try:
-                        p = parse_feed(get('https://www.youtube.com/feeds/videos.xml?playlist_id=UULF' + ch.group(1)))
-                        if p and p['items']:
-                            parsed = p
-                            break
-                    except Exception:
-                        pass
-                    time.sleep(3 + attempt * 3)
-                if parsed is None:
-                    raise ValueError('YouTube did not answer this time')
+                # Full channel feed, then drop Shorts and live streams (checked once per video, see video_type)
+                parsed = load(feed)
+                if parsed:
+                    keep = []
+                    for it in parsed['items']:
+                        vid = it['guid'].split(':')[-1]
+                        t = 'short' if it['short'] else video_type(vid)
+                        if t == 'video':
+                            keep.append(it)
+                    parsed['items'] = keep
                 for it in parsed['items']:
                     it['v'] = 1  # came from the videos-only list
             else:
@@ -298,6 +320,7 @@ def main():
               and (i.get('src') not in yt_ids or i.get('v'))]  # never keep old Shorts/live items
     items.sort(key=lambda i: i.get('date') or 0, reverse=True)
 
+    json.dump(dict(list(VIDEOS.items())[-5000:]), open(VIDEO_CACHE, 'w'))
     payload = {'sources': sources, 'items': items}
     digest = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     if digest == old.get('digest'):
