@@ -142,7 +142,10 @@ UNITS = {'s': 1, 'sec': 1, 'second': 1, 'm': 60, 'min': 60, 'minute': 60, 'h': 3
          'y': 31536000, 'yr': 31536000, 'year': 31536000}
 
 
-def videos_tab(channel_id, old_dates):
+HELD_NOW = set()   # members-only videos seen this run
+
+
+def videos_tab(channel_id, old_dates, held_before=()):
     """The channel's Videos tab: regular uploads only (no Shorts, no live streams)."""
     page = get(f'https://www.youtube.com/channel/{channel_id}/videos')
     m = re.search(r'var ytInitialData = (\{.*?\});</script>', page, re.S)
@@ -176,7 +179,12 @@ def videos_tab(channel_id, old_dates):
         if re.search(r'stream|premier|live', when, re.I):
             continue
         guid = 'yt:video:' + vid
+        if 'BADGE_MEMBERS_ONLY' in json.dumps(lv) or any(t in ('Members only', 'Members first') for t in texts):
+            HELD_NOW.add(vid)   # members-only or members-first: wait until it's free for everyone
+            continue
         date = old_dates.get(guid)
+        if not date and vid in held_before:
+            date = now          # just became public: show it as new
         if not date:
             tm = re.search(r'(\d+)\s*(mo|[a-z]+?)s?\s+ago', when.lower())
             secs = int(tm.group(1)) * UNITS.get(tm.group(2), 86400) if tm else 0
@@ -298,7 +306,7 @@ def main():
                 old_dates = {i['guid']: i['date'] for i in old.get('items', []) if i.get('src') == sid and i.get('v')}
                 for attempt in range(3):
                     try:
-                        parsed = videos_tab('UC' + ch.group(1), old_dates)
+                        parsed = videos_tab('UC' + ch.group(1), old_dates, set(old.get('held', [])))
                         break
                     except Exception:
                         if attempt == 2:
@@ -343,7 +351,8 @@ def main():
               and (i.get('src') not in yt_ids or i.get('v'))]  # never keep old Shorts/live items
     items.sort(key=lambda i: i.get('date') or 0, reverse=True)
 
-    payload = {'sources': sources, 'items': items}
+    held = HELD_NOW | {v for v in old.get('held', []) if any(s['error'] and s['kind'] == 'yt' for s in sources)}
+    payload = {'sources': sources, 'items': items, 'held': sorted(held)}
     digest = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     if digest == old.get('digest'):
         print('no changes')
